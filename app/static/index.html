@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Twiggy Genie — AI Food Ordering</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-2: #1b2742;
+      --border: #263554;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #f97316;
+      --accent-hover: #fb923c;
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    header {
+      padding: 14px 22px; background: var(--surface); border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #f97316, #fb923c);
+      display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 16px;
+    }
+    header h1 { margin: 0; font-size: 17px; letter-spacing: -0.2px; }
+    header p { margin: 0; font-size: 11px; color: var(--muted); }
+    .status-pill {
+      font-size: 12px; background: rgba(34,197,94,0.14); color: var(--green);
+      border: 1px solid rgba(34,197,94,0.35); padding: 4px 10px; border-radius: 999px; font-weight: 600;
+    }
+
+    .chips {
+      display: flex; gap: 8px; padding: 10px 22px; background: var(--surface);
+      border-bottom: 1px solid var(--border); overflow-x: auto;
+    }
+    .chip {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; cursor: pointer; white-space: nowrap; transition: 0.15s;
+    }
+    .chip:hover:not(:disabled) { border-color: var(--accent); color: #fff; }
+    .chip:disabled { opacity: 0.4; cursor: not-allowed; }
+    .chip.danger { border-color: rgba(239,68,68,0.45); color: #fca5a5; }
+    .chip.info { border-color: rgba(56,189,248,0.45); color: #7dd3fc; }
+
+    #chat { flex: 1; padding: 20px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+    .msg { max-width: 82%; padding: 12px 15px; border-radius: 14px; line-height: 1.45; font-size: 14px; }
+    .user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+    .bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; width: 100%; max-width: 680px; }
+
+    .trace {
+      margin-top: 8px; font-size: 11px; color: var(--blue); background: rgba(56,189,248,0.08);
+      border: 1px solid rgba(56,189,248,0.2); padding: 5px 9px; border-radius: 6px; font-family: ui-monospace, monospace;
+      word-break: break-all;
+    }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+    .card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .card-title { font-weight: 700; font-size: 13.5px; color: #fff; }
+    .card-meta { font-size: 12px; color: var(--muted); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+    .badge-safe { font-size: 11px; color: var(--green); background: rgba(34,197,94,0.12); padding: 2px 7px; border-radius: 999px; font-weight: 600; }
+    .badge-block { font-size: 11px; color: var(--red); background: rgba(239,68,68,0.12); padding: 2px 7px; border-radius: 999px; font-weight: 600; }
+
+    .btn-sm {
+      background: var(--accent); color: #fff; border: none; border-radius: 7px; padding: 6px 12px;
+      font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.15s;
+    }
+    .btn-sm:hover { background: var(--accent-hover); }
+    .btn-sm.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-sm.secondary:hover { border-color: var(--accent); }
+    .btn-sm.danger { background: var(--red); color: #fff; }
+    .btn-sm.info { background: #0284c7; color: #fff; }
+
+    .checkout-fields { display: grid; gap: 8px; margin: 12px 0; }
+    .checkout-fields label { font-size: 11px; color: var(--muted); display: grid; gap: 4px; }
+    .checkout-fields input, .checkout-fields select {
+      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 13px;
+    }
+
+    form {
+      display: flex; gap: 10px; padding: 14px 22px; background: var(--surface); border-top: 1px solid var(--border);
+    }
+    #input {
+      flex: 1; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 14px; outline: none;
+    }
+    #input:focus { border-color: var(--accent); }
+    .send-btn {
+      padding: 0 20px; border: none; border-radius: 10px; background: var(--accent);
+      color: #fff; font-weight: 700; cursor: pointer; font-size: 14px;
+    }
+    .send-btn:hover { background: var(--accent-hover); }
+
+    .sidebar {
+      width: 320px; background: var(--surface); border-left: 1px solid var(--border);
+      padding: 18px; display: flex; flex-direction: column; overflow-y: auto;
+    }
+    .sidebar h3 { margin: 0 0 10px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+    .profile-box {
+      font-size: 13px; background: var(--surface-2); border: 1px solid var(--border);
+      padding: 12px; border-radius: 10px; margin-bottom: 16px; display: grid; gap: 6px;
+    }
+    .profile-row { display: flex; justify-content: space-between; }
+    .order-box {
+      font-size: 12px; background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.25);
+      padding: 10px 12px; border-radius: 10px; margin-bottom: 16px; display: none; gap: 8px;
+    }
+    .cart-item {
+      background: var(--surface-2); padding: 10px 12px; border-radius: 10px;
+      margin-bottom: 8px; font-size: 13px; border: 1px solid var(--border);
+    }
+    .cart-footer { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); display: grid; gap: 10px; }
+    .total { font-size: 16px; font-weight: 800; display: flex; justify-content: space-between; }
+    .checkout-btn {
+      width: 100%; padding: 11px; border: none; border-radius: 10px; background: var(--green);
+      color: #052e16; font-weight: 800; cursor: pointer; font-size: 14px;
+    }
+    .checkout-btn:hover:not(:disabled) { filter: brightness(1.08); }
+    .checkout-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    #toast {
+      position: fixed; bottom: 80px; right: 340px; padding: 10px 16px; border-radius: 10px;
+      font-size: 13px; font-weight: 600; display: none; z-index: 100; box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+    #toast.ok { background: #14532d; color: #bbf7d0; border: 1px solid #22c55e; }
+    #toast.err { background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444; }
+  </style>
+</head>
+<body>
+  <div class="main">
+    <header>
+      <div class="brand">
+        <div class="logo">TG</div>
+        <div>
+          <h1>Twiggy Genie</h1>
+          <p>MCP-Powered Food Assistant · Guardrails Active</p>
+        </div>
+      </div>
+      <span class="status-pill" id="status">● Connecting...</span>
+    </header>
+
+    <div class="chips">
+      <button class="chip" onclick="runSearch('Bengaluru')">📍 Bengaluru</button>
+      <button class="chip" onclick="runSearch('Mumbai')">📍 Mumbai</button>
+      <button class="chip" onclick="runSearch('Delhi')">📍 Delhi</button>
+      <button class="chip" onclick="runSearch('Hyderabad')">📍 Hyderabad</button>
+      <button class="chip" id="chip-preview" onclick="runPreview()" disabled>🧾 Preview Order</button>
+      <button class="chip" id="chip-confirm" onclick="runConfirm()" disabled>✅ Confirm & Place</button>
+      <button class="chip info" id="chip-track" onclick="runTrack()" disabled>📦 Track Order</button>
+      <button class="chip danger" id="chip-cancel" onclick="runCancel()" disabled>✖ Cancel Order</button>
+    </div>
+
+    <div id="chat"></div>
+
+    <form id="form">
+      <input id="input" placeholder="Try: search Bengaluru, menu R001, add D0001, preview, yes, track, cancel..." autocomplete="off" />
+      <button class="send-btn" type="submit">Send</button>
+    </form>
+  </div>
+
+  <div class="sidebar">
+    <h3>User Profile</h3>
+    <div class="profile-box" id="profile">Loading...</div>
+
+    <div class="order-box" id="last-order-box">
+      <div><strong>Active Order:</strong> <code id="last-order-id"></code></div>
+      <div class="row">
+        <button class="btn-sm info" onclick="runTrack()">📦 Track</button>
+        <button class="btn-sm danger" onclick="runCancel()">✖ Cancel</button>
+      </div>
+    </div>
+
+    <h3>Live Cart</h3>
+    <div id="cart-items"><p style="color:#94a3b8;font-size:13px;">Cart is empty. Pick a restaurant to start.</p></div>
+    <div class="cart-footer">
+      <div class="total"><span>Subtotal</span><span id="cart-total">₹0</span></div>
+      <button class="checkout-btn" id="btn-checkout" onclick="runPreview()" disabled>Preview & Checkout</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    let token = "";
+    let lastConfirmationId = "";
+    let lastOrderId = "";
+    let deliveryAddress = "Indiranagar, Bengaluru";
+    let paymentMode = "UPI";
+
+    const chatEl = document.getElementById("chat");
+    const statusEl = document.getElementById("status");
+    const profileEl = document.getElementById("profile");
+    const cartItemsEl = document.getElementById("cart-items");
+    const cartTotalEl = document.getElementById("cart-total");
+    const toastEl = document.getElementById("toast");
+
+    const chipPreview = document.getElementById("chip-preview");
+    const chipConfirm = document.getElementById("chip-confirm");
+    const chipTrack = document.getElementById("chip-track");
+    const chipCancel = document.getElementById("chip-cancel");
+    const btnCheckout = document.getElementById("btn-checkout");
+    const lastOrderBox = document.getElementById("last-order-box");
+    const lastOrderIdEl = document.getElementById("last-order-id");
+
+    function showToast(msg, type = "ok") {
+      toastEl.textContent = msg;
+      toastEl.className = type;
+      toastEl.style.display = "block";
+      setTimeout(() => { toastEl.style.display = "none"; }, 3000);
+    }
+
+    function addBotMsg(html, trace = null) {
+      const div = document.createElement("div");
+      div.className = "msg bot";
+      div.innerHTML = html + (trace ? `<div class="trace">⚡ ${trace}</div>` : "");
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function addUserMsg(text) {
+      const div = document.createElement("div");
+      div.className = "msg user";
+      div.textContent = text;
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function syncButtons(cartCount) {
+      const hasCart = cartCount > 0;
+      chipPreview.disabled = !hasCart;
+      btnCheckout.disabled = !hasCart;
+      chipConfirm.disabled = !lastConfirmationId;
+      chipTrack.disabled = !lastOrderId;
+      chipCancel.disabled = !lastOrderId;
+      if (lastOrderId) {
+        lastOrderBox.style.display = "grid";
+        lastOrderIdEl.textContent = lastOrderId;
+      } else {
+        lastOrderBox.style.display = "none";
+      }
+    }
+
+    async function callTool(name, args = {}) {
+      const res = await fetch("/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name, arguments: args } })
+      });
+      const data = await res.json();
+      const text = data.result.content[0].text;
+      let parsed = text;
+      try { parsed = JSON.parse(text); } catch {}
+      return { isError: data.result.isError, data: parsed, raw: text };
+    }
+
+    async function refreshCart() {
+      const res = await callTool("view_cart");
+      if (res.isError) return;
+      const c = res.data;
+      if (!c.items.length) {
+        cartItemsEl.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Cart is empty. Pick a restaurant to start.</p>';
+      } else {
+        cartItemsEl.innerHTML = c.items.map(i =>
+          `<div class="cart-item">
+            <div class="card-title">${i.name}</div>
+            <div class="card-meta">${i.restaurant_name} · ETA ${i.eta_minutes}m</div>
+            <div class="row"><span>Qty: ${i.quantity} × ₹${i.unit_price}</span><strong>₹${i.line_total}</strong></div>
+          </div>`
+        ).join("");
+      }
+      cartTotalEl.textContent = `₹${c.subtotal}`;
+      syncButtons(c.items.length);
+    }
+
+    async function runSearch(city) {
+      addUserMsg(`Show open restaurants in ${city}`);
+      const r = await callTool("search_restaurants", { city, only_open: true });
+      if (r.isError) return addBotMsg(`⚠️ ${r.raw}`, `search_restaurants({city:"${city}"}) → error`);
+      const cards = r.data.slice(0, 6).map(x =>
+        `<div class="card">
+          <div class="card-title">${x.name}</div>
+          <div class="card-meta">${x.cuisine} · ★${x.rating} · ${x.distance_km} km</div>
+          <div class="row">
+            <span class="card-meta">${x.id}</span>
+            <button class="btn-sm" onclick="runMenu('${x.id}', '${x.name.replace(/'/g, "")}')">View Menu</button>
+          </div>
+        </div>`
+      ).join("");
+      addBotMsg(`<strong>Open restaurants in ${city}</strong><div class="grid">${cards}</div>`, `search_restaurants({city: "${city}", only_open: true})`);
+    }
+
+    async function runMenu(rid, rname = rid) {
+      addUserMsg(`Menu for ${rname}`);
+      const r = await callTool("get_menu", { restaurant_id: rid });
+      if (r.isError) return addBotMsg(`⚠️ ${r.raw}`, `get_menu({restaurant_id:"${rid}"}) → error`);
+      const cards = r.data.dishes.slice(0, 8).map(d =>
+        `<div class="card">
+          <div class="card-title">${d.name}</div>
+          <div class="card-meta">₹${d.price} · ${d.eta_minutes}m · Spice ${d.spice_level}/5</div>
+          <div class="row">
+            <span class="${d.safe_for_user ? "badge-safe" : "badge-block"}">${d.safe_for_user ? "✓ Safe" : "✕ Blocked"}</span>
+            <button class="btn-sm ${d.safe_for_user ? "" : "secondary"}" onclick="runAdd('${d.id}', '${d.name.replace(/'/g, "")}')">+ Add</button>
+          </div>
+        </div>`
+      ).join("");
+      addBotMsg(`<strong>${r.data.restaurant.name} Menu</strong><div class="grid">${cards}</div>`, `get_menu({restaurant_id: "${rid}"})`);
+    }
+
+    async function runAdd(did, dname = did) {
+      const r = await callTool("add_to_cart", { dish_id: did, quantity: 1 });
+      await refreshCart();
+      if (r.isError) {
+        showToast("Blocked by guardrail!", "err");
+        addBotMsg(`🛡️ <strong>Guardrail Blocked:</strong> ${r.raw}`, `add_to_cart({dish_id: "${did}", quantity: 1}) → blocked`);
+      } else {
+        showToast(`Added ${dname} to cart`, "ok");
+        addBotMsg(`✅ Added <strong>${dname}</strong> (${did}) to your cart.`, `add_to_cart({dish_id: "${did}", quantity: 1})`);
+      }
+    }
+
+    async function runPreview() {
+      addUserMsg("Preview my order");
+      const r = await callTool("preview_order");
+      if (r.isError) return addBotMsg(`⚠️ ${r.raw}`, `preview_order() → error`);
+      lastConfirmationId = r.data.confirmation_id;
+      syncButtons(r.data.cart.items.length);
+      addBotMsg(
+        `<strong>Order Preview Ready</strong><br/>
+         Subtotal: <strong>₹${r.data.cart.subtotal}</strong> · ETA: <strong>${r.data.cart.estimated_eta_minutes} min</strong><br/>
+         Confirmation ID: <code>${lastConfirmationId}</code>
+         <div class="checkout-fields">
+           <label>Delivery Address
+             <input value="${deliveryAddress}" oninput="deliveryAddress = this.value" />
+           </label>
+           <label>Payment Mode (Sandbox)
+             <select onchange="paymentMode = this.value">
+               <option ${paymentMode==="UPI"?"selected":""}>UPI</option>
+               <option ${paymentMode==="Card"?"selected":""}>Card</option>
+               <option ${paymentMode==="Cash on Delivery"?"selected":""}>Cash on Delivery</option>
+             </select>
+           </label>
+         </div>
+         <button class="btn-sm" onclick="runConfirm()">Confirm & Place Order</button>`,
+        `preview_order() → ${lastConfirmationId}`
+      );
+    }
+
+    async function runConfirm() {
+      if (!lastConfirmationId) return addBotMsg("Please click <strong>Preview Order</strong> first.");
+      addUserMsg("Confirm & place order");
+      const r = await callTool("place_order", { confirmation_id: lastConfirmationId, confirm_over_budget: true });
+      if (r.isError) {
+        await refreshCart();
+        return addBotMsg(`⚠️ ${r.raw}`, `place_order() → error`);
+      }
+      lastConfirmationId = "";
+      lastOrderId = r.data.order_id;
+      await refreshCart();
+      showToast(`Order ${lastOrderId} placed!`, "ok");
+      addBotMsg(
+        `🎉 <strong>Order Placed!</strong><br/>
+         Order ID: <code>${lastOrderId}</code><br/>
+         Status: <strong>${r.data.status}</strong> · ETA: <strong>${r.data.eta_minutes} min</strong><br/>
+         Deliver to: <strong>${deliveryAddress}</strong> · Payment: <strong>${paymentMode}</strong>
+         <div class="row" style="margin-top:10px;justify-content:flex-start;">
+           <button class="btn-sm info" onclick="runTrack('${lastOrderId}')">📦 Track Order</button>
+           <button class="btn-sm danger" onclick="runCancel('${lastOrderId}')">✖ Cancel Order</button>
+         </div>`,
+        `place_order() → ${lastOrderId}`
+      );
+    }
+
+    async function runTrack(oid = lastOrderId) {
+      if (!oid) return addBotMsg("No active order to track yet.");
+      addUserMsg(`Track order ${oid}`);
+      const r = await callTool("track_order", { order_id: oid });
+      if (r.isError) return addBotMsg(`⚠️ ${r.raw}`, `track_order({order_id:"${oid}"}) → error`);
+      addBotMsg(
+        `📦 <strong>Order Status:</strong> ${r.data.status}<br/>
+         Order ID: <code>${r.data.order_id || oid}</code> · ETA: <strong>${r.data.eta_minutes ?? "—"} min</strong>`,
+        `track_order({order_id: "${oid}"})`
+      );
+    }
+
+    async function runCancel(oid = lastOrderId) {
+      if (!oid) return addBotMsg("No active order to cancel.");
+      addUserMsg(`Cancel order ${oid}`);
+      const r = await callTool("cancel_order", { order_id: oid });
+      if (r.isError) {
+        showToast("Cancel blocked!", "err");
+        return addBotMsg(`⚠️ <strong>Cannot Cancel:</strong> ${r.raw}`, `cancel_order({order_id:"${oid}"}) → error`);
+      }
+      showToast(`Order ${oid} cancelled`, "ok");
+      addBotMsg(
+        `✖ <strong>Order Cancelled</strong><br/>Order ID: <code>${oid}</code> · Status: <strong>${r.data.status || "CANCELLED"}</strong>`,
+        `cancel_order({order_id: "${oid}"})`
+      );
+    }
+
+    async function init() {
+      const res = await fetch("/api/eval/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 })
+      });
+      const d = await res.json();
+      token = d.token;
+      deliveryAddress = d.user.address || `Indiranagar, ${d.user.city}`;
+      profileEl.innerHTML = `
+        <div class="profile-row"><span>Diet</span><strong>${d.user.diet.toUpperCase()}</strong></div>
+        <div class="profile-row"><span>Allergens</span><strong>${d.user.allergens.join(", ") || "None"}</strong></div>
+        <div class="profile-row"><span>City</span><strong>${d.user.city}</strong></div>
+        <div class="profile-row"><span>Budget</span><strong>₹${d.user.budget}</strong></div>
+      `;
+      statusEl.textContent = "● MCP Connected";
+      addBotMsg("Hi! I'm <strong>Twiggy Genie</strong>. Pick a city chip above to browse open restaurants — all 8 MCP tools (search, menu, add, cart, preview, place, track, cancel) are wired directly to the UI.");
+      refreshCart();
+    }
+
+    document.getElementById("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("input");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      const parts = text.split(/\s+/);
+      const cmd = parts[0].toLowerCase();
+
+      if (cmd === "search") return runSearch(parts[1] || "Bengaluru");
+      if (cmd === "menu") return runMenu((parts[1] || "R001").toUpperCase());
+      if (cmd === "add") return runAdd((parts[1] || "").toUpperCase());
+      if (cmd.includes("preview")) return runPreview();
+      if (cmd === "yes" || cmd === "confirm") return runConfirm();
+      if (cmd === "track") return runTrack((parts[1] || lastOrderId).toUpperCase());
+      if (cmd === "cancel") return runCancel((parts[1] || lastOrderId).toUpperCase());
+      addUserMsg(text);
+      addBotMsg("Try the chips above, or type: <code>search Bengaluru</code>, <code>menu R001</code>, <code>add D0001</code>, <code>preview</code>, <code>yes</code>, <code>track</code>, <code>cancel</code>.");
+    });
+
+    init();
+  </script>
+</body>
+</html>

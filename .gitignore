@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+twiggy.db
+.env
+twiggy_genie_v1.zip
